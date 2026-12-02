@@ -3,8 +3,8 @@ rem Genera ServidorLudo.exe y ClienteLudo.exe y los deja en la carpeta "entrega"
 cd /d "%~dp0"
 call .venv\Scripts\activate.bat || (echo No se encontro el entorno .venv & pause & exit /b 1)
 
-pyinstaller --noconfirm --onefile --windowed --name ServidorLudo iniciar_servidor.py || goto error
-pyinstaller --noconfirm --onefile --windowed --name ClienteLudo iniciar_cliente.py || goto error
+pyinstaller --noconfirm --onefile --windowed --icon cliente\recursos\icono.ico --name ServidorLudo iniciar_servidor.py || goto error
+pyinstaller --noconfirm --onefile --windowed --icon cliente\recursos\icono.ico --name ClienteLudo iniciar_cliente.py || goto error
 
 if not exist entrega mkdir entrega
 copy /Y dist\ServidorLudo.exe entrega\ >nul

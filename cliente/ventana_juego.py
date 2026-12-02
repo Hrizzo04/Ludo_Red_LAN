@@ -10,15 +10,10 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (QButtonGroup, QGroupBox, QHBoxLayout, QLabel, QListWidget,
                                QMessageBox, QPushButton, QTextEdit, QVBoxLayout, QWidget)
 
+from cliente.ficha import COLORES_QT
 from comun import protocolo as p
+from comun.config import AVATARES
 from comun.reglas import EN_CASA, META, SALIDAS
-
-COLORES_QT = {
-    "rojo": QColor("#e53935"),
-    "verde": QColor("#43a047"),
-    "amarillo": QColor("#fdd835"),
-    "azul": QColor("#1e88e5"),
-}
 
 
 def _recorrido():
@@ -222,6 +217,8 @@ class Tablero(QWidget):
 
 
 class VentanaJuego(QWidget):
+    volver_sala = Signal()               # al cerrar el aviso de fin de partida
+
     def __init__(self, cliente):
         super().__init__()
         self.cliente = cliente
@@ -280,9 +277,9 @@ class VentanaJuego(QWidget):
         panel.addWidget(self.txt_log, 1)
         fila.addLayout(panel, 2)
 
-    def entrar(self, login, color):
+    def entrar(self, login, color, avatar=0):
         self.login, self.color = login, color
-        self.lbl_yo.setText(f"{login} ({color})")
+        self.lbl_yo.setText(f"{AVATARES[avatar]}  {login} ({color})")
         self.lbl_yo.setStyleSheet(
             f"font-size: 16px; font-weight: bold; color: {COLORES_QT[color].darker(130).name()};")
 
@@ -311,7 +308,8 @@ class VentanaJuego(QWidget):
             if self.estado is None:
                 self.lista_jugadores.clear()
                 for j in msg["jugadores"]:
-                    self.lista_jugadores.addItem(f"{j['login']}  -  {j['color']}")
+                    simbolo = AVATARES[j.get("avatar", 0)]
+                    self.lista_jugadores.addItem(f"{simbolo}  {j['login']}  -  {j['color']}")
         elif tipo == p.INICIO_PARTIDA:
             self.txt_log.clear()
             self._log("La partida comenzo")
@@ -340,6 +338,7 @@ class VentanaJuego(QWidget):
         aviso = QMessageBox(self)
         aviso.setWindowTitle("Fin de la partida")
         aviso.setText("¡Ganaste!" if gane else texto)
+        aviso.finished.connect(lambda _resultado: self.volver_sala.emit())
         aviso.open()                         # no bloquea la recepcion de mensajes
 
     # --------------------------------------------------------------- dibujo
@@ -400,11 +399,13 @@ class VentanaJuego(QWidget):
 
         # Jugadores en orden de turno, con cuantas fichas tienen en la meta
         self.lista_jugadores.clear()
+        avatares = e.get("avatares", {})
         for color in e.get("orden", []):
             en_meta = sum(1 for a in e["fichas"][color] if a == META)
             marca = "▶ " if color == e["turno"] else "    "
+            simbolo = AVATARES[avatares.get(color, 0)]
             self.lista_jugadores.addItem(
-                f"{marca}{nombres.get(color, '')}  -  {color}  -  {en_meta}/4 en meta")
+                f"{marca}{simbolo}  {nombres.get(color, '')}  -  {color}  -  {en_meta}/4 en meta")
 
     def _log(self, texto, color=None):
         if not texto:

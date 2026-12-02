@@ -8,3 +8,7 @@ MAX_JUGADORES = 4
 
 # Orden en que se asignan los colores a los jugadores que inician sesion
 COLORES = ["rojo", "verde", "amarillo", "azul"]
+
+# Avatares que puede elegir cada jugador (simbolos que trae cualquier Windows)
+AVATARES = ["★", "♥", "♦", "♣", "♠", "☀", "☾", "♪"]
+NOMBRES_AVATARES = ["Estrella", "Corazón", "Diamante", "Trébol", "Pica", "Sol", "Luna", "Nota"]

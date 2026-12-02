@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from PySide6.QtCore import QObject, Signal
 
 from comun import protocolo as p
-from comun.config import COLORES, MAX_JUGADORES, MIN_JUGADORES, PUERTO
+from comun.config import AVATARES, COLORES, MAX_JUGADORES, MIN_JUGADORES, PUERTO
 from comun.reglas import FIN, ErrorJugada, Partida
 
 
@@ -24,6 +24,7 @@ class Sesion:
     color: str
     conn: socket.socket
     ip: str
+    avatar: int = 0                      # indice en comun.config.AVATARES
     lock_envio: threading.Lock = field(default_factory=threading.Lock)
 
     def enviar(self, tipo, **datos):
@@ -46,6 +47,7 @@ class ServidorTCP(QObject):
         self.partida_en_curso = False
         self.partida = None              # comun.reglas.Partida mientras se juega
         self.nombres = {}                # color -> login de la partida actual
+        self.avatares = {}               # color -> avatar de la partida actual
         self.lock_partida = threading.Lock()
         self._sock = None
 
@@ -68,7 +70,7 @@ class ServidorTCP(QObject):
                 conn, (ip, _puerto) = self._sock.accept()
             except OSError:              # socket cerrado al salir
                 break
-            self.log.emit(f"Conexion entrante desde {ip}")
+            self.log.emit(f"Conexión entrante desde {ip}")
             threading.Thread(target=self._atender, args=(conn, ip), daemon=True).start()
 
     # ------------------------------------------------- un hilo por cliente
@@ -86,7 +88,7 @@ class ServidorTCP(QObject):
                     if msg["tipo"] == p.LOGIN:
                         login = self._procesar_login(conn, ip, msg)
                     else:
-                        p.enviar(conn, p.ERROR, motivo="Primero debe iniciar sesion")
+                        p.enviar(conn, p.ERROR, motivo="Primero debe iniciar sesión")
                 else:
                     self._procesar_mensaje(login, msg)
         except OSError:
@@ -96,7 +98,7 @@ class ServidorTCP(QObject):
             if login:
                 with self.lock:
                     sesion = self.sesiones.pop(login, None)
-                self.log.emit(f"{login} se desconecto")
+                self.log.emit(f"{login} se desconectó")
                 self._difundir_lobby()
                 if sesion:
                     self._sacar_de_la_partida(login, sesion.color)
@@ -105,29 +107,38 @@ class ServidorTCP(QObject):
         """Valida al usuario. Devuelve su login si entra, o None."""
         login = str(msg.get("login", "")).strip()
         clave = str(msg.get("clave", ""))
+        avatar = msg.get("avatar", 0)
+        if not isinstance(avatar, int) or not 0 <= avatar < len(AVATARES):
+            avatar = 0                   # valor invalido: avatar por defecto
         with self.lock:
+            # Avatares que ya tienen los jugadores conectados: avatar -> login
+            ocupados = {s.avatar: s.login for s in self.sesiones.values()}
             if self.partida_en_curso:
-                motivo = "La partida ya comenzo"
+                motivo = "La partida ya comenzó"
             elif login in self.sesiones:
-                motivo = "Ese usuario ya esta conectado"
+                motivo = "Ese usuario ya está conectado"
             elif len(self.sesiones) >= MAX_JUGADORES:
-                motivo = f"La sala esta llena ({MAX_JUGADORES} jugadores)"
+                motivo = f"La sala está llena ({MAX_JUGADORES} jugadores)"
             elif not self.bd.validar(login, clave):
                 motivo = "Login o clave incorrectos"
+            elif avatar in ocupados:
+                motivo = (f"El avatar {AVATARES[avatar]} ya lo eligió {ocupados[avatar]}. "
+                          "Elige otro.")
             else:
                 usados = {s.color for s in self.sesiones.values()}
                 color = next(c for c in COLORES if c not in usados)
-                sesion = Sesion(login, color, conn, ip)
+                sesion = Sesion(login, color, conn, ip, avatar)
                 self.sesiones[login] = sesion
                 motivo = None
 
         if motivo:
-            p.enviar(conn, p.LOGIN_FAIL, motivo=motivo)
+            # Se envian los avatares ocupados para que el cliente los deshabilite
+            p.enviar(conn, p.LOGIN_FAIL, motivo=motivo, ocupados=sorted(ocupados))
             self.log.emit(f"Login rechazado ({ip}, '{login}'): {motivo}")
             return None
 
-        sesion.enviar(p.LOGIN_OK, login=login, color=color)
-        self.log.emit(f"{login} inicio sesion desde {ip} con el color {color}")
+        sesion.enviar(p.LOGIN_OK, login=login, color=color, avatar=avatar)
+        self.log.emit(f"{login} inició sesión desde {ip} con el color {color}")
         self._difundir_lobby()
         return login
 
@@ -172,7 +183,7 @@ class ServidorTCP(QObject):
     # ------------------------------------------------- textos para el log
     def _texto_tirada(self, login, r, partida):
         d1, d2 = r["dados"]
-        texto = f"{login} saco {d1} y {d2}"
+        texto = f"{login} sacó {d1} y {d2}"
         if r["tercer_doble"]:
             if r["castigo"] is None:
                 return texto + ": tercer doble, pierde el turno"
@@ -211,7 +222,8 @@ class ServidorTCP(QObject):
 
     def jugadores(self):
         with self.lock:
-            return [{"login": s.login, "color": s.color} for s in self.sesiones.values()]
+            return [{"login": s.login, "color": s.color, "avatar": s.avatar}
+                    for s in self.sesiones.values()]
 
     def _difundir_lobby(self):
         jugadores = self.jugadores()
@@ -227,7 +239,8 @@ class ServidorTCP(QObject):
                 return
             estado = copy.deepcopy(self.partida.estado())   # copia: se envia fuera del lock
             nombres = dict(self.nombres)
-        self.difundir(p.ESTADO, **estado, jugadores=nombres, mensaje=texto)
+            avatares = dict(self.avatares)
+        self.difundir(p.ESTADO, **estado, jugadores=nombres, avatares=avatares, mensaje=texto)
         self.log.emit(texto)
 
     def _sacar_de_la_partida(self, login, color):
@@ -236,7 +249,7 @@ class ServidorTCP(QObject):
                 return
             self.partida.quitar_jugador(color)
             ganador = self.partida.ganador
-        self._difundir_estado(f"{login} abandono la partida")
+        self._difundir_estado(f"{login} abandonó la partida")
         if ganador:
             self._terminar_partida(ganador)
 
@@ -262,6 +275,7 @@ class ServidorTCP(QObject):
             # El motor sortea quien empieza (regla 0)
             self.partida = Partida([s.color for s in sesiones])
             self.nombres = {s.color: s.login for s in sesiones}
+            self.avatares = {s.color: s.avatar for s in sesiones}
             self.partida_en_curso = True
             primero = self.partida.color_en_turno
         self.difundir(p.INICIO_PARTIDA, jugadores=self.jugadores())

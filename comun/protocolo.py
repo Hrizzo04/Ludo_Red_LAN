@@ -16,17 +16,17 @@ CODIFICACION = "utf-8"
 SEPARADOR = b"\n"
 
 # ---- Cliente -> Servidor ----
-LOGIN = "LOGIN"                   # {login, clave}
+LOGIN = "LOGIN"                   # {login, clave, avatar: 0..7}
 TIRAR_DADO = "TIRAR_DADO"         # {}
 MOVER = "MOVER"                   # {ficha: 0..3, valor: el dado o premio que usa}
 SALIR = "SALIR"                   # {}
 
 # ---- Servidor -> Cliente ----
-LOGIN_OK = "LOGIN_OK"             # {login, color}
-LOGIN_FAIL = "LOGIN_FAIL"         # {motivo}
-LOBBY = "LOBBY"                   # {jugadores: [{login, color}, ...]}
+LOGIN_OK = "LOGIN_OK"             # {login, color, avatar}
+LOGIN_FAIL = "LOGIN_FAIL"         # {motivo, ocupados: avatares ya elegidos}
+LOBBY = "LOBBY"                   # {jugadores: [{login, color, avatar}, ...]}
 INICIO_PARTIDA = "INICIO_PARTIDA" # {jugadores}
-ESTADO = "ESTADO"                 # {fichas, turno, dado, movibles}
+ESTADO = "ESTADO"                 # {fichas, turno, dados, movibles, jugadores, avatares, mensaje}
 MOVIMIENTO_INVALIDO = "MOVIMIENTO_INVALIDO"  # {motivo}
 FIN_PARTIDA = "FIN_PARTIDA"       # {ganador}
 PARTIDA_DETENIDA = "PARTIDA_DETENIDA"        # {}

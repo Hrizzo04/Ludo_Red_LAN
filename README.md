@@ -81,6 +81,14 @@ python -m unittest -v
 
 ## 4. Cómo se juega
 
+**Antes de la partida**
+
+1. En el inicio de sesión, escribe la IP del servidor, tu usuario y tu clave, y elige un **avatar** (★ ♥ ♦ ♣ ♠ ☀ ☾ ♪). El cliente recuerda la IP, el usuario y el avatar para la próxima vez.
+2. Al entrar llegas a la **sala de espera**: ves tu color y los 4 puestos de la partida, que se llenan a medida que se conectan los demás.
+3. Cuando el administrador pulsa **Iniciar partida**, todos pasan al tablero. Al terminar, se vuelve a la sala para jugar otra.
+
+**Durante la partida**
+
 1. Cuando el panel dice **¡Es tu turno!**, pulsa **Tirar dados**.
 2. Debajo de los dados aparece un botón por cada valor que puedes usar (los dos dados y los premios).
 3. Elige un valor: tus fichas que se pueden mover con ese valor se marcan con un **aro dorado**.
@@ -152,7 +160,8 @@ Se arma la misma topología del proyecto: todas las laptops conectadas por cable
 ```
 ludo/
   comun/                  código compartido
-    config.py               puerto TCP, colores, mínimo y máximo de jugadores
+    config.py               puerto TCP, colores, avatares, mínimo y máximo de jugadores
+    estilo.py               tema claro fijo (también en modo oscuro de Windows) e ícono
     protocolo.py            tipos de mensaje, envío y lectura de mensajes JSON
     reglas.py               motor de reglas del Ludo (solo lo ejecuta el servidor)
   servidor/
@@ -162,8 +171,12 @@ ludo/
     main.py
   cliente/
     red.py                  conexión TCP y hilo receptor
-    ventana_login.py        pantalla de inicio de sesión
+    ventana_login.py        pantalla de inicio de sesión (con selector de avatar)
+    ventana_sala.py         sala de espera
     ventana_juego.py        tablero, dados y panel de estado
+    ficha.py                colores de los jugadores y ficha con avatar
+    fondo.py                fondo con el tablero desenfocado
+    recursos/icono.ico      ícono de las ventanas y de los .exe
     main.py
   pruebas/                pruebas automáticas (unittest)
   iniciar_servidor.py     abre el servidor desde el código
@@ -181,7 +194,7 @@ ludo/
 
 | Cliente → Servidor | Servidor → Cliente |
 | --- | --- |
-| `LOGIN` (login, clave) | `LOGIN_OK` (color) / `LOGIN_FAIL` (motivo) |
+| `LOGIN` (login, clave, avatar) | `LOGIN_OK` (color) / `LOGIN_FAIL` (motivo) |
 | `TIRAR_DADO` | `LOBBY` (jugadores conectados) |
 | `MOVER` (ficha, valor) | `INICIO_PARTIDA` |
 | `SALIR` | `ESTADO` (tablero completo tras cada jugada) |

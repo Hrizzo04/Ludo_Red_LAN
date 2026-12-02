@@ -41,7 +41,7 @@ class VentanaAdmin(QMainWindow):
         v = QVBoxLayout(caja)
 
         self.tabla = QTableWidget(0, 3)
-        self.tabla.setHorizontalHeaderLabels(["Nombre", "Apellido", "Login"])
+        self.tabla.setHorizontalHeaderLabels(["Nombre", "Apellido", "Username (Login)"])
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -55,7 +55,7 @@ class VentanaAdmin(QMainWindow):
         self.txt_clave.setEchoMode(QLineEdit.Password)
         form.addRow("Nombre:", self.txt_nombre)
         form.addRow("Apellido:", self.txt_apellido)
-        form.addRow("Login:", self.txt_login)
+        form.addRow("Username (Login):", self.txt_login)
         form.addRow("Clave:", self.txt_clave)
         v.addLayout(form)
 
@@ -83,7 +83,7 @@ class VentanaAdmin(QMainWindow):
             QMessageBox.warning(self, "Faltan datos", "Complete los cuatro campos.")
             return
         if not self.bd.agregar_usuario(*campos):
-            QMessageBox.warning(self, "Login repetido", f"Ya existe el login '{campos[2]}'.")
+            QMessageBox.warning(self, "Username (Login) repetido", f"Ya existe el username (login) '{campos[2]}'.")
             return
         for txt in (self.txt_nombre, self.txt_apellido, self.txt_login, self.txt_clave):
             txt.clear()
